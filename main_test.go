@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -8,6 +9,59 @@ import (
 
 	"github.com/stretchr/testify/assert"
 )
+
+func TestCafeCount(t *testing.T) {
+	handler := http.HandlerFunc(mainHandle)
+	requests := []struct {
+		count int
+		want  int
+	}{{0, 0},
+		{1, 1},
+		{2, 2},
+		{100, len(cafeList["moscow"])}}
+	for _, v := range requests {
+		url := fmt.Sprintf("/cafe?city=moscow&count=%d", v.count)
+		response := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, url, nil)
+		handler.ServeHTTP(response, req)
+		assert.Equal(t, http.StatusOK, response.Code)
+
+		body := strings.TrimSpace(response.Body.String())
+		var cafes []string
+		if body != "" {
+			cafes = strings.Split(body, ",")
+		}
+		assert.Equal(t, v.want, len(cafes))
+	}
+}
+
+func TestCafeSearch(t *testing.T) {
+	handler := http.HandlerFunc(mainHandle)
+	requests := []struct {
+		search    string
+		wantCount int
+	}{{"фасоль", 0},
+		{"кофе", 2},
+		{"вилка", 1},
+	}
+	for _, v := range requests {
+		url := fmt.Sprintf("/cafe?city=moscow&search=%s", v.search)
+		response := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, url, nil)
+		handler.ServeHTTP(response, req)
+		assert.Equal(t, http.StatusOK, response.Code)
+		body := strings.TrimSpace(response.Body.String())
+		var cafes []string
+		if body != "" {
+			cafes = strings.Split(body, ",")
+		}
+		assert.Equal(t, v.wantCount, len(cafes))
+		for _, cafe := range cafes {
+			assert.True(t, strings.Contains(strings.ToLower(cafe), strings.ToLower(v.search)),
+				"cafe %q does not contain %q", cafe, v.search)
+		}
+	}
+}
 
 func TestCafeNegative(t *testing.T) {
 	handler := http.HandlerFunc(mainHandle)
